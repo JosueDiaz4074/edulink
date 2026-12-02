@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edulink · Colegio</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="css/style.css" rel="stylesheet">
+</head><body>
+<nav class="navbar navbar-expand-lg fixed-top nav-glass"><div class="container">
+ <a class="navbar-brand brand" href="#" data-colegio></a>
+ <button class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#nv"><i class="bi bi-list text-light"></i></button>
+ <div class="collapse navbar-collapse" id="nv"><ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+  <li class="nav-item"><a class="nav-link" href="#nosotros">Nosotros</a></li>
+  <li class="nav-item"><a class="nav-link" href="#niveles">Niveles</a></li>
+  <li class="nav-item"><a class="nav-link" href="#admision">Admisión</a></li>
+  <li class="nav-item"><a class="nav-link" href="#contacto">Contacto</a></li>
+  <li class="nav-item"><a class="btn btn-gold btn-sm px-3" href="login.html">Ingresar</a></li>
+ </ul></div></div></nav>
+
+<header class="hero" id="hero">
+ <svg class="scene" id="scene" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <rect x="150" y="40" width="500" height="190" rx="6" fill="#10151f" stroke="#c8a551" stroke-width="5"/>
+  <text x="400" y="150" fill="#c8a551" font-family="Fraunces,serif" font-size="46" text-anchor="middle">¡Bienvenidos!</text>
+  <rect x="150" y="238" width="500" height="8" fill="#b9a7e6" opacity=".6"/>
+  <rect x="20" y="60" width="90" height="140" fill="#5e8ef0" opacity=".25" stroke="#5e8ef0"/><line x1="65" y1="60" x2="65" y2="200" stroke="#5e8ef0"/>
+  <rect x="690" y="60" width="90" height="140" fill="#5e8ef0" opacity=".25" stroke="#5e8ef0"/><line x1="735" y1="60" x2="735" y2="200" stroke="#5e8ef0"/>
+  <g fill="#1b1830" stroke="#b9a7e6" stroke-width="2">
+   <rect x="120" y="320" width="120" height="14"/><rect x="340" y="320" width="120" height="14"/><rect x="560" y="320" width="120" height="14"/>
+   <rect x="90" y="380" width="150" height="16"/><rect x="330" y="380" width="150" height="16"/><rect x="570" y="380" width="150" height="16"/></g>
+ </svg>
+ <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+ <div class="float" data-d="30" style="top:20%;right:14%">📚</div>
+ <div class="float" data-d="-20" style="top:52%;right:30%">🔬</div>
+ <div class="float" data-d="45" style="top:70%;right:10%">🎨</div>
+ <div class="container"><div class="hero-box">
+  <h1>Bienvenidos a <span data-colegio></span></h1>
+  <p class="fs-5 mt-3" id="lema"></p>
+  <div class="d-flex gap-2 flex-wrap mt-4"><a href="#admision" class="btn btn-gold btn-lg">Quiero postular</a><a href="#niveles" class="btn btn-line btn-lg">Conocer niveles</a></div>
+ </div></div>
+</header>
+
+<section id="nosotros"><div class="container">
+ <h2 class="mb-4">Un colegio cercano, ordenado y moderno</h2>
+ <div class="row g-4">
+  <div class="col-md-4"><div class="card-d gold"><h3 class="h5">Notas y asistencia en línea</h3><p class="text-mut mb-0">Las familias revisan el avance del estudiante desde el celular, sin esperar la libreta.</p></div></div>
+  <div class="col-md-4"><div class="card-d lav"><h3 class="h5">Menos papel</h3><p class="text-mut mb-0">Docentes registran notas una sola vez y la libreta se genera sola.</p></div></div>
+  <div class="col-md-4"><div class="card-d blue"><h3 class="h5">Todo en un solo lugar</h3><p class="text-mut mb-0">Estudiantes, docentes y administración usan la misma plataforma.</p></div></div>
+ </div></div></section>
+
+<section id="niveles" style="background:#0c0c10"><div class="container">
+ <h2 class="mb-4">Niveles educativos</h2><div class="row g-4" id="lv"></div></div></section>
+
+<section id="admision"><div class="container"><div class="row g-5">
+ <div class="col-lg-5"><h2>¿Quieres conocer el colegio?</h2><p class="text-mut">Déjanos tus datos y te contactamos para agendar una visita o explicarte el proceso de admisión.</p></div>
+ <div class="col-lg-7"><form id="adm" class="card-d row g-3">
+  <div class="col-md-6"><label class="form-label">Nombre del apoderado</label><input class="form-control" name="ap" required></div>
+  <div class="col-md-6"><label class="form-label">Teléfono</label><input class="form-control" name="tel" required></div>
+  <div class="col-md-6"><label class="form-label">Nombre del postulante</label><input class="form-control" name="po" required></div>
+  <div class="col-md-6"><label class="form-label">Grado al que postula</label><select class="form-select" name="gr" id="grSel"></select></div>
+  <div class="col-12"><button class="btn btn-gold">Enviar solicitud</button><span id="ok" class="ms-3 text-success"></span></div>
+ </form></div></div></div></section>
+
+<section id="contacto" style="background:#0c0c10"><div class="container"><h2 class="mb-3">Contacto</h2>
+ <p class="mb-1"><i class="bi bi-geo-alt text-warning"></i> <span id="c1"></span></p>
+ <p class="mb-1"><i class="bi bi-telephone text-info"></i> <span id="c2"></span></p>
+ <p><i class="bi bi-envelope" style="color:var(--lav)"></i> <span id="c3"></span></p></div></section>
+
+<footer><div class="container" id="ft"></div></footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/config.js"></script><script src="js/app.js"></script>
+<script>
+document.title=CFG.colegio+" · Colegio";
+lema.textContent=CFG.lema;c1.textContent=CFG.contacto.dir;c2.textContent=CFG.contacto.tel;c3.textContent=CFG.contacto.mail;
+const col=["gold","lav","blue"];
+lv.innerHTML=Object.entries(CFG.niveles).map(([n,g],i)=>`<div class="col-md-4"><div class="card-d ${col[i]}"><h3 class="h4">${n}</h3><p class="text-mut mb-0">${g.join(" · ")}</p></div></div>`).join("");
+grSel.innerHTML=GRADOS.map(g=>`<option>${g}</option>`).join("");
+adm.onsubmit=e=>{e.preventDefault();const d=getDB(),f=Object.fromEntries(new FormData(adm));d.solicitudes.push({...f,fecha:new Date().toISOString()});saveDB(d);adm.reset();ok.textContent="Solicitud enviada. Te contactaremos pronto."};
+// parallax: los íconos siguen el mouse
+hero.onmousemove=e=>{const x=e.clientX/innerWidth-.5,y=e.clientY/innerHeight-.5;document.querySelectorAll(".float").forEach(f=>f.style.transform=`translate(${x*f.dataset.d}px,${y*f.dataset.d}px)`)};
+</script></body></html>
