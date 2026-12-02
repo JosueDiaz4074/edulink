@@ -89,7 +89,7 @@ let LISTA = [];
 async function prof() {
   const { data } = await SB.from("asignaciones").select("*").eq("profesor_id", ME.id).order("grado");
   if (!data || !data.length) { $("view").innerHTML = '<h2 class="h3">Registro de notas</h2><p class="text-mut">Aún no tienes cursos asignados. Pide al administrador que te los asigne.</p>'; return; }
-  $("view").innerHTML = `<h2 class="h3 mb-3">Registro de notas</h2><div class="row g-2 mb-3">
+  $("view").innerHTML = PTABS("n") + `<h2 class="h3 mb-3">Registro de notas</h2><div class="row g-2 mb-3">
    <div class="col-md-8"><select id="pa" class="form-select">${data.map(s => `<option value="${s.curso}|${s.grado}">${s.curso} · ${s.grado}</option>`).join("")}</select></div>
    <div class="col-md-4"><select id="pb" class="form-select">${Array.from({ length: CFG.bimestres }, (_, i) => `<option value="${i + 1}">Bimestre ${i + 1}</option>`).join("")}</select></div></div>
    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>ID</th><th>Estudiante</th><th style="width:140px">Nota (0-${CFG.notaMax})</th></tr></thead><tbody id="tb"></tbody></table></div>
@@ -120,6 +120,7 @@ async function guardarNotas() {
 /* ---------- ESTUDIANTE / FAMILIA ---------- */
 async function alumno() {
   const { data } = await SB.from("notas").select("curso,bimestre,nota").eq("alumno_id", ME.id);
+  const { data: asd } = await SB.from("asistencia").select("curso,estado").eq("alumno_id", ME.id);
   const N = {}; (data || []).forEach(n => N[n.curso + "|" + n.bimestre] = +n.nota);
   const cab = Array.from({ length: CFG.bimestres }, (_, i) => `<th>B${i + 1}</th>`).join("");
   const filas = CFG.cursos.map(c => {
@@ -127,9 +128,12 @@ async function alumno() {
     const v = ns.filter(x => x !== undefined), p = v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : "-";
     return `<tr><td>${c}</td>${ns.map(n => `<td class="${n < 11 ? "text-danger" : ""}">${n ?? "-"}</td>`).join("")}<td><b>${p}</b></td></tr>`;
   }).join("");
+  const A = {}; (asd || []).forEach(r => { (A[r.curso] ??= { P: 0, T: 0, F: 0 })[r.estado]++; });
+  const asTabla = `<div class="table-responsive"><table class="table"><thead><tr><th>Curso</th><th>Presente</th><th>Tardanza</th><th>Falta</th><th>Asistencia</th></tr></thead><tbody>${CFG.cursos.map(c => { const r = A[c]; if (!r) return `<tr><td>${c}</td><td colspan="4" class="text-mut">Sin registros</td></tr>`; const t = r.P + r.T + r.F; return `<tr><td>${c}</td><td>${r.P}</td><td>${r.T}</td><td>${r.F}</td><td><b>${Math.round((r.P + r.T) / t * 100)}%</b></td></tr>`; }).join("")}</tbody></table></div>`;
   $("view").innerHTML = `<div class="d-flex justify-content-between mb-3"><div><h2 class="h3 mb-0">${ME.apellidos}, ${ME.nombres}</h2><span class="text-mut">${ME.grado} ${ME.seccion} · ID ${ME.codigo}</span></div>
    <button class="btn btn-gold no-print align-self-start" onclick="print()">Descargar libreta (PDF)</button></div>
    <div class="table-responsive"><table class="table"><thead><tr><th>Curso</th>${cab}<th>Promedio</th></tr></thead><tbody>${filas}</tbody></table></div>
+   <h3 class="h5 mt-4">Asistencia</h3>${asTabla}
    <p class="text-mut small no-print">En el cuadro de impresión elige "Guardar como PDF".</p>`;
 }
 
@@ -187,4 +191,34 @@ function clave(id) {
     const r = await usuarios({ accion: "clave", id }); if (!r) return false;
     setTimeout(() => modal("Contraseña nueva", `<div class="card-d gold fs-5">ID: <b>${x.codigo}</b><br>Contraseña: <b>${r.pw}</b></div><p class="text-mut small mt-2">Anótala ahora: no se vuelve a mostrar.</p>`), 450);
   });
+}
+
+/* ---------- PROFESOR: asistencia ---------- */
+const PTABS = a => `<div class="mb-3 d-flex gap-2"><button class="btn btn-sm ${a === "n" ? "btn-gold" : "btn-line"}" onclick="prof()">Notas</button><button class="btn btn-sm ${a === "a" ? "btn-gold" : "btn-line"}" onclick="asist()">Asistencia</button></div>`;
+async function asist() {
+  const { data } = await SB.from("asignaciones").select("*").eq("profesor_id", ME.id).order("grado");
+  if (!data || !data.length) { $("view").innerHTML = PTABS("a") + '<p class="text-mut">Aún no tienes cursos asignados. Pide al administrador que te los asigne.</p>'; return; }
+  $("view").innerHTML = PTABS("a") + `<h2 class="h3 mb-3">Asistencia</h2><div class="row g-2 mb-3">
+   <div class="col-md-7"><select id="pa" class="form-select">${data.map(s => `<option value="${s.curso}|${s.grado}">${s.curso} · ${s.grado}</option>`).join("")}</select></div>
+   <div class="col-md-5"><input id="pf" type="date" class="form-control" value="${new Date().toLocaleDateString("en-CA")}"></div></div>
+   <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Estudiante</th><th>Estado</th></tr></thead><tbody id="tb"></tbody></table></div>
+   <button class="btn btn-gold" onclick="guardarAs()">Guardar asistencia</button> <span id="gok" class="text-success ms-2"></span>`;
+  $("pa").onchange = $("pf").onchange = cargarAs; cargarAs();
+}
+async function cargarAs() {
+  $("gok").textContent = ""; const [c, g] = $("pa").value.split("|");
+  const { data: al } = await SB.from("perfiles").select("id,nombres,apellidos").eq("rol", "estudiante").eq("grado", g).order("apellidos");
+  LISTA = al || [];
+  const { data: rs } = LISTA.length ? await SB.from("asistencia").select("alumno_id,estado").eq("curso", c).eq("fecha", $("pf").value).in("alumno_id", LISTA.map(a => a.id)) : { data: [] };
+  const m = Object.fromEntries((rs || []).map(r => [r.alumno_id, r.estado]));
+  const op = (a, v, t, k) => `<input type="radio" class="btn-check" name="a${a.id}" id="${v}${a.id}" value="${v}" ${(m[a.id] || "P") === v ? "checked" : ""}><label class="btn btn-sm btn-outline-${k}" for="${v}${a.id}">${t}</label>`;
+  $("tb").innerHTML = LISTA.map(a => `<tr><td>${a.apellidos}, ${a.nombres}</td><td><div class="btn-group">${op(a, "P", "Presente", "success")}${op(a, "T", "Tardanza", "warning")}${op(a, "F", "Falta", "danger")}</div></td></tr>`).join("") || `<tr><td colspan="2" class="text-mut">No hay estudiantes en este grado.</td></tr>`;
+}
+async function guardarAs() {
+  const c = $("pa").value.split("|")[0], f = $("pf").value;
+  if (!f) return alert("Elige una fecha.");
+  const rows = LISTA.map(a => ({ alumno_id: a.id, curso: c, fecha: f, estado: document.querySelector(`input[name="a${a.id}"]:checked`)?.value || "P" }));
+  if (!rows.length) return;
+  const { error } = await SB.from("asistencia").upsert(rows, { onConflict: "alumno_id,curso,fecha" });
+  $("gok").textContent = error ? "Error: " + error.message : "Asistencia guardada.";
 }
