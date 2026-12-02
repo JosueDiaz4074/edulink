@@ -22,11 +22,11 @@ async function usuarios(body) {
 
 /* ---------- ADMINISTRADOR ---------- */
 function admin() {
-  $("view").innerHTML = `<div class="d-flex flex-wrap gap-2 justify-content-between mb-3">
+  $("view").innerHTML = TABS("e") + `<div class="d-flex flex-wrap gap-2 justify-content-between mb-3">
    <h2 class="h3">Estudiantes</h2><div class="d-flex gap-2">
    <input id="q" class="form-control" placeholder="Buscar por nombre, ID o grado">
    <button class="btn btn-line text-nowrap" onclick="promover()">Pasar de año</button>
-   <button class="btn btn-gold text-nowrap" onclick="form()">+ Registrar</button></div></div>
+   <button class="btn btn-gold text-nowrap" onclick="formAlumno()">+ Registrar</button></div></div>
    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>ID</th><th>Estudiante</th><th>Grado</th><th>Apoderado</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>`;
   $("q").oninput = draw; load();
 }
@@ -39,11 +39,12 @@ function draw() {
   const q = $("q").value.toLowerCase();
   const r = ALU.filter(a => (a.codigo + a.nombres + a.apellidos + a.grado).toLowerCase().includes(q));
   $("tb").innerHTML = r.map(a => `<tr><td>${a.codigo}</td><td>${a.apellidos}, ${a.nombres}</td><td>${a.grado} ${a.seccion}</td><td>${a.apoderado || ""}</td>
-   <td class="text-end text-nowrap"><button class="btn btn-sm btn-line" onclick="form('${a.id}')">Editar</button>
+   <td class="text-end text-nowrap"><button class="btn btn-sm btn-line" onclick="formAlumno('${a.id}')">Editar</button>
    <button class="btn btn-sm btn-line" onclick="mover('${a.id}')">Mover</button>
+   <button class="btn btn-sm btn-line" onclick="clave('${a.id}')">Clave</button>
    <button class="btn btn-sm btn-outline-danger" onclick="borrar('${a.id}')">Eliminar</button></td></tr>`).join("") || `<tr><td colspan="5" class="text-mut">No hay estudiantes. Usa "+ Registrar" para añadir el primero.</td></tr>`;
 }
-function form(id) {
+function formAlumno(id) {
   const a = ALU.find(x => x.id === id) || { grado: GRADOS[0], seccion: "A" };
   const f = (k, l, t = "text") => `<div class="col-6"><label class="form-label">${l}</label><input class="form-control" id="f_${k}" type="${t}" value="${a[k] || ""}"></div>`;
   modal(id ? "Editar estudiante" : "Registrar estudiante", `<div class="row g-2">${f("nombres", "Nombres")}${f("apellidos", "Apellidos")}${f("dni", "DNI")}${f("nacimiento", "Nacimiento", "date")}
@@ -58,7 +59,9 @@ function form(id) {
     } else {
       const r = await usuarios({ accion: "crear", datos: v });
       if (!r) return false;
+      await load();
       setTimeout(() => modal("Estudiante registrado", `<p>Entrega estos datos a la familia:</p><div class="card-d gold fs-5">ID: <b>${r.codigo}</b><br>Contraseña: <b>${r.pw}</b></div><p class="text-mut small mt-2">Anótalos ahora: la contraseña no se vuelve a mostrar.</p>`), 450);
+      return;
     }
     await load();
   });
@@ -81,37 +84,37 @@ function promover() {
   });
 }
 
-/* ---------- PROFESOR ---------- */
+/* ---------- PROFESOR: solo sus cursos asignados ---------- */
 let LISTA = [];
-function prof() {
+async function prof() {
+  const { data } = await SB.from("asignaciones").select("*").eq("profesor_id", ME.id).order("grado");
+  if (!data || !data.length) { $("view").innerHTML = '<h2 class="h3">Registro de notas</h2><p class="text-mut">Aún no tienes cursos asignados. Pide al administrador que te los asigne.</p>'; return; }
   $("view").innerHTML = `<h2 class="h3 mb-3">Registro de notas</h2><div class="row g-2 mb-3">
-   <div class="col-md-4"><select id="pg" class="form-select">${opts(GRADOS)}</select></div>
-   <div class="col-md-4"><select id="pc" class="form-select">${opts(CFG.cursos)}</select></div>
+   <div class="col-md-8"><select id="pa" class="form-select">${data.map(s => `<option value="${s.curso}|${s.grado}">${s.curso} · ${s.grado}</option>`).join("")}</select></div>
    <div class="col-md-4"><select id="pb" class="form-select">${Array.from({ length: CFG.bimestres }, (_, i) => `<option value="${i + 1}">Bimestre ${i + 1}</option>`).join("")}</select></div></div>
    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>ID</th><th>Estudiante</th><th style="width:140px">Nota (0-${CFG.notaMax})</th></tr></thead><tbody id="tb"></tbody></table></div>
    <button class="btn btn-gold" onclick="guardarNotas()">Guardar notas</button> <span id="gok" class="text-success ms-2"></span>`;
-  ["pg", "pc", "pb"].forEach(i => $(i).onchange = cargar); cargar();
+  ["pa", "pb"].forEach(i => $(i).onchange = cargar); cargar();
 }
 async function cargar() {
-  $("gok").textContent = "";
-  const { data: al } = await SB.from("perfiles").select("id,codigo,nombres,apellidos").eq("rol", "estudiante").eq("grado", $("pg").value).order("apellidos");
+  $("gok").textContent = ""; const [c, g] = $("pa").value.split("|");
+  const { data: al } = await SB.from("perfiles").select("id,codigo,nombres,apellidos").eq("rol", "estudiante").eq("grado", g).order("apellidos");
   LISTA = al || [];
-  const { data: ns } = LISTA.length ? await SB.from("notas").select("alumno_id,nota").eq("curso", $("pc").value).eq("bimestre", +$("pb").value).in("alumno_id", LISTA.map(a => a.id)) : { data: [] };
+  const { data: ns } = LISTA.length ? await SB.from("notas").select("alumno_id,nota").eq("curso", c).eq("bimestre", +$("pb").value).in("alumno_id", LISTA.map(a => a.id)) : { data: [] };
   const m = Object.fromEntries((ns || []).map(n => [n.alumno_id, n.nota]));
   $("tb").innerHTML = LISTA.map(a => `<tr><td>${a.codigo}</td><td>${a.apellidos}, ${a.nombres}</td>
    <td><input type="number" step="0.5" min="0" max="${CFG.notaMax}" class="form-control nota" data-id="${a.id}" value="${m[a.id] ?? ""}"></td></tr>`).join("") || `<tr><td colspan="3" class="text-mut">No hay estudiantes en este grado.</td></tr>`;
 }
 async function guardarNotas() {
-  const up = [], del = []; let bad = false;
+  const c = $("pa").value.split("|")[0], b = +$("pb").value, up = [], del = []; let bad = false;
   document.querySelectorAll(".nota").forEach(i => {
     if (i.value === "") return del.push(i.dataset.id);
-    const n = +i.value; if (n < 0 || n > CFG.notaMax) bad = true;
-    else up.push({ alumno_id: i.dataset.id, curso: $("pc").value, bimestre: +$("pb").value, nota: n });
+    const n = +i.value; if (n < 0 || n > CFG.notaMax) bad = true; else up.push({ alumno_id: i.dataset.id, curso: c, bimestre: b, nota: n });
   });
   if (bad) return alert(`Las notas deben estar entre 0 y ${CFG.notaMax}.`);
-  const r1 = up.length ? await SB.from("notas").upsert(up, { onConflict: "alumno_id,curso,bimestre" }) : {};
-  if (del.length) await SB.from("notas").delete().eq("curso", $("pc").value).eq("bimestre", +$("pb").value).in("alumno_id", del);
-  $("gok").textContent = r1.error ? "Error: " + r1.error.message : "Notas guardadas.";
+  const r = up.length ? await SB.from("notas").upsert(up, { onConflict: "alumno_id,curso,bimestre" }) : {};
+  if (del.length) await SB.from("notas").delete().eq("curso", c).eq("bimestre", b).in("alumno_id", del);
+  $("gok").textContent = r.error ? "Error: " + r.error.message : "Notas guardadas.";
 }
 
 /* ---------- ESTUDIANTE / FAMILIA ---------- */
@@ -128,4 +131,60 @@ async function alumno() {
    <button class="btn btn-gold no-print align-self-start" onclick="print()">Descargar libreta (PDF)</button></div>
    <div class="table-responsive"><table class="table"><thead><tr><th>Curso</th>${cab}<th>Promedio</th></tr></thead><tbody>${filas}</tbody></table></div>
    <p class="text-mut small no-print">En el cuadro de impresión elige "Guardar como PDF".</p>`;
+}
+
+/* ---------- ADMIN: pestañas, profesores, asignaciones, claves ---------- */
+const TABS = a => `<div class="mb-3 d-flex gap-2"><button class="btn btn-sm ${a === "e" ? "btn-gold" : "btn-line"}" onclick="admin()">Estudiantes</button><button class="btn btn-sm ${a === "p" ? "btn-gold" : "btn-line"}" onclick="profesores()">Profesores</button></div>`;
+let PRO = [];
+async function profesores() {
+  $("view").innerHTML = TABS("p") + `<div class="d-flex justify-content-between mb-3"><h2 class="h3">Profesores</h2><button class="btn btn-gold" onclick="formProf()">+ Registrar</button></div>
+   <div class="table-responsive"><table class="table align-middle"><thead><tr><th>ID</th><th>Profesor</th><th>Cursos asignados</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>`;
+  await cargarProf();
+}
+async function cargarProf() {
+  const [p, a] = await Promise.all([SB.from("perfiles").select("*").eq("rol", "profesor").order("apellidos"), SB.from("asignaciones").select("*").order("grado")]);
+  PRO = p.data || []; const AS = a.data || [];
+  $("tb").innerHTML = PRO.map(x => `<tr><td>${x.codigo}</td><td>${x.apellidos}, ${x.nombres}${x.activo ? "" : ' <span class="badge bg-secondary">inactivo</span>'}</td>
+   <td class="small">${AS.filter(s => s.profesor_id === x.id).map(s => `${s.curso} · ${s.grado}`).join("<br>") || '<span class="text-mut">Sin asignaciones</span>'}</td>
+   <td class="text-end text-nowrap"><button class="btn btn-sm btn-gold" onclick="asignar('${x.id}')">Asignar</button>
+   <button class="btn btn-sm btn-line" onclick="formProf('${x.id}')">Editar</button>
+   <button class="btn btn-sm btn-line" onclick="clave('${x.id}')">Clave</button>
+   <button class="btn btn-sm btn-line" onclick="activar('${x.id}')">${x.activo ? "Desactivar" : "Activar"}</button>
+   <button class="btn btn-sm btn-outline-danger" onclick="borrarProf('${x.id}')">Eliminar</button></td></tr>`).join("") || `<tr><td colspan="4" class="text-mut">No hay profesores. Usa "+ Registrar" para añadir el primero.</td></tr>`;
+}
+function formProf(id) {
+  const a = PRO.find(x => x.id === id) || {};
+  const f = (k, l) => `<div class="col-6"><label class="form-label">${l}</label><input class="form-control" id="f_${k}" value="${a[k] || ""}"></div>`;
+  modal(id ? "Editar profesor" : "Registrar profesor", `<div class="row g-2">${f("nombres", "Nombres")}${f("apellidos", "Apellidos")}${f("dni", "DNI")}${f("telefono", "Teléfono")}<div class="col-12"><label class="form-label">Correo (opcional)</label><input class="form-control" id="f_correo" value="${a.correo || ""}"></div></div>`, async () => {
+    const v = {}; ["nombres", "apellidos", "dni", "telefono", "correo"].forEach(k => v[k] = $("f_" + k).value.trim() || null);
+    if (!v.nombres || !v.apellidos) { alert("Escribe nombres y apellidos."); return false; }
+    if (id) { const { error } = await SB.from("perfiles").update(v).eq("id", id); if (error) { alert("Error: " + error.message); return false; } }
+    else {
+      const r = await usuarios({ accion: "crear", rol: "profesor", datos: v }); if (!r) return false;
+      await cargarProf();
+      setTimeout(() => modal("Profesor registrado", `<p>Entrega estos datos al profesor:</p><div class="card-d gold fs-5">ID: <b>${r.codigo}</b><br>Contraseña: <b>${r.pw}</b></div><p class="text-mut small mt-2">Anótalos ahora: la contraseña no se vuelve a mostrar.</p>`), 450);
+      return;
+    }
+    await cargarProf();
+  });
+}
+async function asignar(id) {
+  const { data } = await SB.from("asignaciones").select("*").eq("profesor_id", id).order("grado");
+  const p = PRO.find(x => x.id === id);
+  modal("Cursos de " + p.nombres, `<ul class="list-unstyled">${(data || []).map(s => `<li class="d-flex justify-content-between align-items-center border-bottom border-secondary py-1">${s.curso} · ${s.grado}<button class="btn btn-sm btn-outline-danger" onclick="delAsg(${s.id},'${id}')">Quitar</button></li>`).join("") || '<li class="text-mut">Aún sin cursos.</li>'}</ul>
+   <div class="row g-2"><div class="col-6"><select id="ac" class="form-select">${opts(CFG.cursos)}</select></div><div class="col-6"><select id="ag" class="form-select">${opts(GRADOS)}</select></div></div>
+   <button class="btn btn-gold mt-2" onclick="addAsg('${id}')">Agregar</button>`);
+}
+async function addAsg(id) { const { error } = await SB.from("asignaciones").insert({ profesor_id: id, curso: $("ac").value, grado: $("ag").value }); if (error && error.code !== "23505") alert(error.message); await asignar(id); await cargarProf(); }
+async function delAsg(aid, id) { await SB.from("asignaciones").delete().eq("id", aid); await asignar(id); await cargarProf(); }
+async function activar(id) { const x = PRO.find(p => p.id === id); await SB.from("perfiles").update({ activo: !x.activo }).eq("id", id); await cargarProf(); }
+function borrarProf(id) {
+  modal("Eliminar profesor", "<p>Se borrarán su cuenta y sus asignaciones. Las notas ya subidas se conservan.</p>", async () => { if (!(await usuarios({ accion: "eliminar", id }))) return false; await cargarProf(); });
+}
+function clave(id) {
+  const x = [...ALU, ...PRO].find(a => a.id === id);
+  modal("Nueva contraseña", `<p>Se generará una contraseña nueva para ${x.nombres} ${x.apellidos} (ID ${x.codigo}). La anterior dejará de funcionar.</p>`, async () => {
+    const r = await usuarios({ accion: "clave", id }); if (!r) return false;
+    setTimeout(() => modal("Contraseña nueva", `<div class="card-d gold fs-5">ID: <b>${x.codigo}</b><br>Contraseña: <b>${r.pw}</b></div><p class="text-mut small mt-2">Anótala ahora: no se vuelve a mostrar.</p>`), 450);
+  });
 }
