@@ -130,11 +130,11 @@ async function alumno() {
   }).join("");
   const A = {}; (asd || []).forEach(r => { (A[r.curso] ??= { P: 0, T: 0, F: 0 })[r.estado]++; });
   const asTabla = `<div class="table-responsive"><table class="table"><thead><tr><th>Curso</th><th>Presente</th><th>Tardanza</th><th>Falta</th><th>Asistencia</th></tr></thead><tbody>${CFG.cursos.map(c => { const r = A[c]; if (!r) return `<tr><td>${c}</td><td colspan="4" class="text-mut">Sin registros</td></tr>`; const t = r.P + r.T + r.F; return `<tr><td>${c}</td><td>${r.P}</td><td>${r.T}</td><td>${r.F}</td><td><b>${Math.round((r.P + r.T) / t * 100)}%</b></td></tr>`; }).join("")}</tbody></table></div>`;
+  LIB = { N, A };
   $("view").innerHTML = `<div class="d-flex justify-content-between mb-3"><div><h2 class="h3 mb-0">${ME.apellidos}, ${ME.nombres}</h2><span class="text-mut">${ME.grado} ${ME.seccion} · ID ${ME.codigo}</span></div>
-   <button class="btn btn-gold no-print align-self-start" onclick="print()">Descargar libreta (PDF)</button></div>
+   <button class="btn btn-gold no-print align-self-start" onclick="libretaPDF()">Descargar libreta (PDF)</button></div>
    <div class="table-responsive"><table class="table"><thead><tr><th>Curso</th>${cab}<th>Promedio</th></tr></thead><tbody>${filas}</tbody></table></div>
-   <h3 class="h5 mt-4">Asistencia</h3>${asTabla}
-   <p class="text-mut small no-print">En el cuadro de impresión elige "Guardar como PDF".</p>`;
+   <h3 class="h5 mt-4">Asistencia</h3>${asTabla}`;
 }
 
 /* ---------- ADMIN: pestañas, profesores, asignaciones, claves ---------- */
@@ -221,4 +221,37 @@ async function guardarAs() {
   if (!rows.length) return;
   const { error } = await SB.from("asistencia").upsert(rows, { onConflict: "alumno_id,curso,fecha" });
   $("gok").textContent = error ? "Error: " + error.message : "Asistencia guardada.";
+}
+
+/* ---------- LIBRETA EN PDF ---------- */
+let LIB;
+function libretaPDF() {
+  const { jsPDF } = window.jspdf, d = new jsPDF(), oro = [160, 125, 40], bim = CFG.bimestres;
+  d.setFont("times", "bold"); d.setFontSize(24); d.setTextColor(...oro); d.text(CFG.colegio, 14, 20);
+  d.setFont("helvetica", "normal"); d.setFontSize(10); d.setTextColor(100); d.text(CFG.lema, 14, 26);
+  d.setDrawColor(...oro); d.setLineWidth(0.8); d.line(14, 30, 196, 30);
+  d.setFont("helvetica", "bold"); d.setFontSize(14); d.setTextColor(20); d.text("Libreta de notas " + new Date().getFullYear(), 14, 40);
+  d.setFont("helvetica", "normal"); d.setFontSize(11);
+  d.text(`Estudiante: ${ME.apellidos}, ${ME.nombres}`, 14, 48);
+  d.text(`Grado: ${ME.grado} ${ME.seccion}        ID: ${ME.codigo}`, 14, 54);
+  const proms = [];
+  const filas = CFG.cursos.map(c => {
+    const ns = Array.from({ length: bim }, (_, i) => LIB.N[c + "|" + (i + 1)]), v = ns.filter(x => x !== undefined);
+    const p = v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; if (p !== null) proms.push(p);
+    return [c, ...ns.map(n => n ?? "-"), p === null ? "-" : p.toFixed(1)];
+  });
+  d.autoTable({
+    startY: 60, head: [["Curso", ...Array.from({ length: bim }, (_, i) => "B" + (i + 1)), "Promedio"]], body: filas,
+    headStyles: { fillColor: oro, textColor: 255 }, styles: { fontSize: 10 }, columnStyles: { 0: { cellWidth: 70 } },
+    didParseCell: h => { if (h.section === "body" && h.column.index > 0 && +h.cell.raw < 11 && h.cell.raw !== "-") h.cell.styles.textColor = [200, 40, 40]; }
+  });
+  let y = d.lastAutoTable.finalY + 8;
+  if (proms.length) { d.setFont("helvetica", "bold"); d.text("Promedio general: " + (proms.reduce((a, b) => a + b, 0) / proms.length).toFixed(1), 14, y); y += 10; }
+  d.setFont("helvetica", "bold"); d.setFontSize(12); d.text("Asistencia", 14, y);
+  const asi = CFG.cursos.map(c => { const r = LIB.A[c]; if (!r) return [c, "-", "-", "-", "-"]; const t = r.P + r.T + r.F; return [c, r.P, r.T, r.F, Math.round((r.P + r.T) / t * 100) + "%"]; });
+  d.autoTable({ startY: y + 3, head: [["Curso", "Presente", "Tardanza", "Falta", "Asistencia"]], body: asi, headStyles: { fillColor: oro, textColor: 255 }, styles: { fontSize: 10 }, columnStyles: { 0: { cellWidth: 70 } } });
+  d.setFont("helvetica", "normal"); d.setFontSize(9); d.setTextColor(120);
+  d.text("Emitida el " + new Date().toLocaleDateString("es-PE"), 14, 280);
+  d.text(`© ${new Date().getFullYear()} ${CFG.empresa}. Todos los derechos reservados.`, 196, 280, { align: "right" });
+  d.save(`Libreta_${ME.codigo}.pdf`);
 }
