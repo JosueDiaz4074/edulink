@@ -3,7 +3,7 @@ const CFG = {
   colegio: "Edulink",
   empresa: "JAVY",
   lema: "Educación que se vive en cada aula",
-  contacto: { dir: "Av. Ejemplo 123, Lima", tel: "(01) 555-0123", mail: "informes@edulink.pe" },
+  contacto: { dir: "Av. Lima 1725, Lima", tel: "(+51) 922484185", mail: "informes@edulink.pe" },
   niveles: {
     Inicial: ["3 años", "4 años", "5 años"],
     Primaria: ["1°", "2°", "3°", "4°", "5°", "6°"],
