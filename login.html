@@ -11,9 +11,8 @@
  <form id="f"><label class="form-label">ID</label><input id="id" class="form-control mb-3" required autofocus>
  <label class="form-label">Contraseña</label><input id="pw" type="password" class="form-control mb-3" required>
  <div id="err" class="text-danger small mb-2"></div><button class="btn btn-gold w-100">Ingresar</button></form>
- <div class="small text-mut mt-4">Cuentas de prueba: <b>admin</b>/admin123 · <b>prof01</b>/prof123 · <b>2026001</b>/luc123</div>
-</div>
+ </div>
 <footer id="ft" class="mt-5"></footer>
-<script src="js/config.js"></script><script src="js/app.js"></script>
-<script>f.onsubmit=e=>{e.preventDefault();login(id.value.trim(),pw.value)?location="panel.html":err.textContent="ID o contraseña incorrectos."}</script>
+<script src="js/config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="js/supabase.js"></script><script src="js/app.js"></script>
+<script>f.onsubmit=async e=>{e.preventDefault();err.textContent="";const {error}=await SB.auth.signInWithPassword({email:id.value.trim()+"@"+DOMINIO,password:pw.value});error?err.textContent="ID o contraseña incorrectos.":location="panel.html"}</script>
 </body></html>
