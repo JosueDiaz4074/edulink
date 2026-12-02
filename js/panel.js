@@ -138,7 +138,7 @@ async function alumno() {
 }
 
 /* ---------- ADMIN: pestañas, profesores, asignaciones, claves ---------- */
-const TABS = a => `<div class="mb-3 d-flex gap-2"><button class="btn btn-sm ${a === "e" ? "btn-gold" : "btn-line"}" onclick="admin()">Estudiantes</button><button class="btn btn-sm ${a === "p" ? "btn-gold" : "btn-line"}" onclick="profesores()">Profesores</button></div>`;
+const TABS = a => `<div class="mb-3 d-flex gap-2"><button class="btn btn-sm ${a === "e" ? "btn-gold" : "btn-line"}" onclick="admin()">Estudiantes</button><button class="btn btn-sm ${a === "p" ? "btn-gold" : "btn-line"}" onclick="profesores()">Profesores</button><button class="btn btn-sm ${a === "s" ? "btn-gold" : "btn-line"}" onclick="solicitudes()">Solicitudes</button></div>`;
 let PRO = [];
 async function profesores() {
   $("view").innerHTML = TABS("p") + `<div class="d-flex justify-content-between mb-3"><h2 class="h3">Profesores</h2><button class="btn btn-gold" onclick="formProf()">+ Registrar</button></div>
@@ -254,4 +254,24 @@ function libretaPDF() {
   d.text("Emitida el " + new Date().toLocaleDateString("es-PE"), 14, 280);
   d.text(`© ${new Date().getFullYear()} ${CFG.empresa}. Todos los derechos reservados.`, 196, 280, { align: "right" });
   d.save(`Libreta_${ME.codigo}.pdf`);
+}
+
+/* ---------- ADMIN: solicitudes de admisión ---------- */
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+async function solicitudes() {
+  $("view").innerHTML = TABS("s") + `<h2 class="h3 mb-3">Solicitudes de admisión</h2>
+   <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Fecha</th><th>Apoderado</th><th>Teléfono</th><th>Postulante</th><th>Grado</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>`;
+  await cargarSol();
+}
+async function cargarSol() {
+  const { data, error } = await SB.from("solicitudes").select("*").order("creado", { ascending: false });
+  if (error) return alert("No se pudo cargar: " + error.message);
+  $("tb").innerHTML = data.map(r => `<tr class="${r.atendida ? "opacity-50" : ""}"><td>${new Date(r.creado).toLocaleDateString("es-PE")}</td><td>${esc(r.apoderado)}</td>
+   <td><a href="tel:${esc(r.telefono)}">${esc(r.telefono)}</a></td><td>${esc(r.postulante)}</td><td>${esc(r.grado)}</td>
+   <td class="text-end text-nowrap"><button class="btn btn-sm btn-line" onclick="atender(${r.id},${!r.atendida})">${r.atendida ? "Reabrir" : "Marcar atendida"}</button>
+   <button class="btn btn-sm btn-outline-danger" onclick="borrarSol(${r.id})">Eliminar</button></td></tr>`).join("") || `<tr><td colspan="6" class="text-mut">Aún no hay solicitudes. Aparecerán aquí cuando alguien use el formulario de admisión.</td></tr>`;
+}
+async function atender(id, v) { await SB.from("solicitudes").update({ atendida: v }).eq("id", id); await cargarSol(); }
+function borrarSol(id) {
+  modal("Eliminar solicitud", "<p>Esta acción no se puede deshacer.</p>", async () => { await SB.from("solicitudes").delete().eq("id", id); await cargarSol(); });
 }
