@@ -16,6 +16,7 @@ async function usuarios(body) {
   if (!session) return location = "login.html";
   const { data } = await SB.from("perfiles").select("*").eq("id", session.user.id).single();
   if (!data || data.activo === false) { await SB.auth.signOut(); return location = "login.html"; }
+  await cargarCatalogo();
   ME = data; $("who").textContent = ME.nombres; $("rol").textContent = ME.rol;
   ({ admin, profesor: prof, estudiante: alumno })[ME.rol]();
 })();
@@ -138,7 +139,7 @@ async function alumno() {
 }
 
 /* ---------- ADMIN: pestañas, profesores, asignaciones, claves ---------- */
-const TABS = a => `<div class="mb-3 d-flex gap-2"><button class="btn btn-sm ${a === "e" ? "btn-gold" : "btn-line"}" onclick="admin()">Estudiantes</button><button class="btn btn-sm ${a === "p" ? "btn-gold" : "btn-line"}" onclick="profesores()">Profesores</button><button class="btn btn-sm ${a === "s" ? "btn-gold" : "btn-line"}" onclick="solicitudes()">Solicitudes</button></div>`;
+const TABS = a => `<div class="mb-3 d-flex gap-2"><button class="btn btn-sm ${a === "e" ? "btn-gold" : "btn-line"}" onclick="admin()">Estudiantes</button><button class="btn btn-sm ${a === "p" ? "btn-gold" : "btn-line"}" onclick="profesores()">Profesores</button><button class="btn btn-sm ${a === "s" ? "btn-gold" : "btn-line"}" onclick="solicitudes()">Solicitudes</button><button class="btn btn-sm ${a === "c" ? "btn-gold" : "btn-line"}" onclick="catalogo()">Cursos y grados</button></div>`;
 let PRO = [];
 async function profesores() {
   $("view").innerHTML = TABS("p") + `<div class="d-flex justify-content-between mb-3"><h2 class="h3">Profesores</h2><button class="btn btn-gold" onclick="formProf()">+ Registrar</button></div>
@@ -274,4 +275,41 @@ async function cargarSol() {
 async function atender(id, v) { await SB.from("solicitudes").update({ atendida: v }).eq("id", id); await cargarSol(); }
 function borrarSol(id) {
   modal("Eliminar solicitud", "<p>Esta acción no se puede deshacer.</p>", async () => { await SB.from("solicitudes").delete().eq("id", id); await cargarSol(); });
+}
+
+/* ---------- ADMIN: cursos y grados ---------- */
+let CAT = { cursos: [], grados: [] };
+async function catalogo() {
+  const bloque = (t, tit, ph, nota) => `<div class="col-lg-6"><h2 class="h4">${tit}</h2><p class="text-mut small">${nota}</p>
+   <div class="input-group mb-3"><input id="n_${t}" class="form-control" placeholder="${ph}"><button class="btn btn-gold" onclick="addCat('${t}')">Agregar</button></div><ul class="list-group" id="l_${t}"></ul></div>`;
+  $("view").innerHTML = TABS("c") + `<div class="row g-4">${bloque("cursos", "Cursos", "Nuevo curso", "Aparecen al asignar profesores y en las libretas.")}${bloque("grados", "Grados", "Ej.: Primaria 7°", "El orden importa: \"Pasar de año\" mueve a cada estudiante al grado siguiente de esta lista.")}</div>`;
+  await dibujarCat();
+}
+async function dibujarCat() {
+  const [c, g] = await Promise.all([SB.from("cursos").select("*").order("orden"), SB.from("grados").select("*").order("orden")]);
+  CAT = { cursos: c.data || [], grados: g.data || [] };
+  ["cursos", "grados"].forEach(t => {
+    $("l_" + t).innerHTML = CAT[t].map((r, i) => `<li class="list-group-item bg-transparent text-light border-secondary d-flex justify-content-between align-items-center">${esc(r.nombre)}
+     <span class="text-nowrap">${t === "grados" ? `<button class="btn btn-sm btn-line" ${i === 0 ? "disabled" : ""} onclick="ordenCat(${i},-1)">▲</button> <button class="btn btn-sm btn-line" ${i === CAT[t].length - 1 ? "disabled" : ""} onclick="ordenCat(${i},1)">▼</button> ` : ""}
+     <button class="btn btn-sm btn-outline-danger" onclick="delCat('${t}',${r.id})">Eliminar</button></span></li>`).join("");
+  });
+}
+async function addCat(t) {
+  const nombre = $("n_" + t).value.trim(); if (!nombre) return;
+  const orden = Math.max(0, ...CAT[t].map(r => r.orden)) + 1;
+  const { error } = await SB.from(t).insert({ nombre, orden });
+  if (error) return alert(error.code === "23505" ? "Ese nombre ya existe." : "Error: " + error.message);
+  $("n_" + t).value = ""; await cargarCatalogo(); await dibujarCat();
+}
+async function ordenCat(i, d) {
+  const a = CAT.grados[i], b = CAT.grados[i + d];
+  await Promise.all([SB.from("grados").update({ orden: b.orden }).eq("id", a.id), SB.from("grados").update({ orden: a.orden }).eq("id", b.id)]);
+  await cargarCatalogo(); await dibujarCat();
+}
+async function delCat(t, id) {
+  const r = CAT[t].find(x => x.id === id), col = t === "cursos" ? "curso" : "grado";
+  const q = (tab) => SB.from(tab).select("id", { count: "exact", head: true }).eq(col, r.nombre);
+  const rs = await Promise.all((t === "cursos" ? ["notas", "asistencia", "asignaciones"] : ["perfiles", "asignaciones"]).map(q));
+  if (rs.some(x => x.count > 0)) return alert(`No se puede eliminar "${r.nombre}" porque ya está en uso (estudiantes, notas, asistencia o asignaciones).`);
+  modal("Eliminar", `<p>¿Eliminar "${esc(r.nombre)}"?</p>`, async () => { await SB.from(t).delete().eq("id", id); await cargarCatalogo(); await dibujarCat(); });
 }
