@@ -34,7 +34,7 @@ section{padding:5rem 0}
 footer{border-top:1px solid rgba(200,165,81,.2);padding:1.6rem 0;color:var(--mut);font-size:.88rem;text-align:center}
 .table{--bs-table-bg:transparent;--bs-table-color:var(--txt);--bs-table-border-color:#25252e}
 .modal-content{background:var(--panel);color:var(--txt);border:1px solid rgba(200,165,81,.3)}
-.badge-rol{background:var(--lav);color:#14110a}
+.badge-rol{background:var(--lav);color:#14110a;text-transform:uppercase;letter-spacing:.05em}
 .login-card{max-width:420px;margin:12vh auto;background:var(--glass);backdrop-filter:blur(14px);border:1px solid rgba(200,165,81,.3);border-radius:20px;padding:2rem}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 @media print{body{background:#fff;color:#000}.no-print,footer{display:none}.table{--bs-table-color:#000}}
