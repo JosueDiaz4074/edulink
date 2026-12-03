@@ -313,3 +313,19 @@ async function delCat(t, id) {
   if (rs.some(x => x.count > 0)) return alert(`No se puede eliminar "${r.nombre}" porque ya está en uso (estudiantes, notas, asistencia o asignaciones).`);
   modal("Eliminar", `<p>¿Eliminar "${esc(r.nombre)}"?</p>`, async () => { await SB.from(t).delete().eq("id", id); await cargarCatalogo(); await dibujarCat(); });
 }
+
+/* ---------- CAMBIAR MI CONTRASEÑA ---------- */
+function cambiarClave() {
+  modal("Cambiar contraseña", `<label class="form-label">Contraseña actual</label><input id="c0" type="password" class="form-control mb-2">
+   <label class="form-label">Nueva contraseña (mínimo 6 caracteres)</label><input id="c1" type="password" class="form-control mb-2">
+   <label class="form-label">Repite la nueva contraseña</label><input id="c2" type="password" class="form-control">`, async () => {
+    const a = $("c0").value, b = $("c1").value, c = $("c2").value;
+    if (b.length < 6) { alert("La nueva contraseña debe tener al menos 6 caracteres."); return false; }
+    if (b !== c) { alert("Las contraseñas nuevas no coinciden."); return false; }
+    const { error: e1 } = await SB.auth.signInWithPassword({ email: ME.codigo + "@" + DOMINIO, password: a });
+    if (e1) { alert("La contraseña actual es incorrecta."); return false; }
+    const { error } = await SB.auth.updateUser({ password: b });
+    if (error) { alert("Error: " + error.message); return false; }
+    setTimeout(() => modal("Listo", "<p>Tu contraseña se cambió correctamente.</p>"), 450);
+  });
+}
