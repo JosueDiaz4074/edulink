@@ -8,11 +8,11 @@
 <div class="login-card">
  <a href="index.html" class="brand text-decoration-none fs-3" data-colegio></a>
  <p class="text-mut">Ingresa con tu ID y contraseña.</p>
- <form id="f"><label class="form-label">ID</label><input id="id" class="form-control mb-3" required autofocus>
+ <form id="f"><label class="form-label">ID o usuario</label><input id="id" class="form-control mb-3" required autofocus>
  <label class="form-label">Contraseña</label><input id="pw" type="password" class="form-control mb-3" required>
  <div id="err" class="text-danger small mb-2"></div><button class="btn btn-gold w-100">Ingresar</button></form>
  </div>
 <footer id="ft" class="mt-5"></footer>
 <script src="js/config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="js/supabase.js"></script><script src="js/app.js"></script>
-<script>f.onsubmit=async e=>{e.preventDefault();err.textContent="";const {error}=await SB.auth.signInWithPassword({email:id.value.trim()+"@"+DOMINIO,password:pw.value});error?err.textContent="ID o contraseña incorrectos.":location="panel.html"}</script>
+<script>f.onsubmit=async e=>{e.preventDefault();err.textContent="";const txt=id.value.trim().toLowerCase();const {data:cod}=await SB.rpc("resolver_usuario",{texto:txt});const {error}=await SB.auth.signInWithPassword({email:(cod||txt)+"@"+DOMINIO,password:pw.value});error?err.textContent="ID o contraseña incorrectos.":location="panel.html"}</script>
 </body></html>

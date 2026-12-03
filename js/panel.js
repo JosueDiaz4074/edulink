@@ -17,7 +17,8 @@ async function usuarios(body) {
   const { data } = await SB.from("perfiles").select("*").eq("id", session.user.id).single();
   if (!data || data.activo === false) { await SB.auth.signOut(); return location = "login.html"; }
   await cargarCatalogo();
-  ME = data; $("who").textContent = ME.nombres; $("rol").textContent = ME.rol;
+  ME = data; $("who").textContent = ME.nombres; $("rol").textContent = ME.rol; pintarAvatar();
+  if (ME.rol !== "estudiante") { $("bclave").textContent = "Mi perfil"; $("bclave").onclick = perfil; }
   ({ admin, profesor: prof, estudiante: alumno })[ME.rol]();
 })();
 
@@ -42,7 +43,7 @@ function draw() {
   $("tb").innerHTML = r.map(a => `<tr><td>${a.codigo}</td><td>${a.apellidos}, ${a.nombres}</td><td>${a.grado} ${a.seccion}</td><td>${a.apoderado || ""}</td>
    <td class="text-end text-nowrap"><button class="btn btn-sm btn-line" onclick="formAlumno('${a.id}')">Editar</button>
    <button class="btn btn-sm btn-line" onclick="mover('${a.id}')">Mover</button>
-   <button class="btn btn-sm btn-line" onclick="clave('${a.id}')">Clave</button>
+   <button class="btn btn-sm btn-line" onclick="clave('${a.id}')">Contraseña</button>
    <button class="btn btn-sm btn-outline-danger" onclick="borrar('${a.id}')">Eliminar</button></td></tr>`).join("") || `<tr><td colspan="5" class="text-mut">No hay estudiantes. Usa "+ Registrar" para añadir el primero.</td></tr>`;
 }
 function formAlumno(id) {
@@ -153,7 +154,7 @@ async function cargarProf() {
    <td class="small">${AS.filter(s => s.profesor_id === x.id).map(s => `${s.curso} · ${s.grado}`).join("<br>") || '<span class="text-mut">Sin asignaciones</span>'}</td>
    <td class="text-end text-nowrap"><button class="btn btn-sm btn-gold" onclick="asignar('${x.id}')">Asignar</button>
    <button class="btn btn-sm btn-line" onclick="formProf('${x.id}')">Editar</button>
-   <button class="btn btn-sm btn-line" onclick="clave('${x.id}')">Clave</button>
+   <button class="btn btn-sm btn-line" onclick="clave('${x.id}')">Contraseña</button>
    <button class="btn btn-sm btn-line" onclick="activar('${x.id}')">${x.activo ? "Desactivar" : "Activar"}</button>
    <button class="btn btn-sm btn-outline-danger" onclick="borrarProf('${x.id}')">Eliminar</button></td></tr>`).join("") || `<tr><td colspan="4" class="text-mut">No hay profesores. Usa "+ Registrar" para añadir el primero.</td></tr>`;
 }
@@ -328,4 +329,70 @@ function cambiarClave() {
     if (error) { alert("Error: " + error.message); return false; }
     setTimeout(() => modal("Listo", "<p>Tu contraseña se cambió correctamente.</p>"), 450);
   });
+}
+
+/* ---------- MI PERFIL (administrador y profesores) ---------- */
+const msg = (id, t, ok) => { $(id).className = "small mt-2 " + (ok ? "text-success" : "text-danger"); $(id).textContent = t; };
+function pintarAvatar() { const a = $("av"); if (ME.foto) { a.src = ME.foto; a.classList.remove("d-none"); } else a.classList.add("d-none"); }
+const volver = () => ({ admin, profesor: prof })[ME.rol]();
+function perfil() {
+  const ini = esc((ME.nombres[0] || "") + ((ME.apellidos || "")[0] || ""));
+  const foto = ME.foto ? `<img class="avatar-lg" src="${esc(ME.foto)}" alt="Foto">` : `<div class="avatar-lg">${ini}</div>`;
+  $("view").innerHTML = `<button class="btn btn-sm btn-line mb-3" onclick="volver()">← Volver</button><h2 class="h3 mb-3">Mi perfil</h2><div class="row g-4">
+   <div class="col-md-4"><div class="card-d text-center">${foto}<h3 class="h5 mb-1">${esc(ME.nombres + " " + (ME.apellidos || ""))}</h3><span class="badge badge-rol">${esc(ME.rol)}</span>
+    <p class="text-mut small mt-2 mb-3">ID: ${esc(ME.codigo)}</p>
+    <input type="file" id="ff" accept="image/*" class="d-none" onchange="subirFoto(this)"><button class="btn btn-gold btn-sm" onclick="$('ff').click()">Cambiar foto</button><div id="mf" class="small mt-2"></div></div></div>
+   <div class="col-md-8 d-grid gap-4">
+    <div class="card-d"><h3 class="h5">Usuario</h3><p class="text-mut small">Puedes ingresar con tu ID (<b>${esc(ME.codigo)}</b>) o con el usuario que elijas aquí. De 3 a 20 caracteres: letras, números, punto, guion o guion bajo.</p>
+     <div class="input-group"><input id="pu" class="form-control" maxlength="20" placeholder="Ej.: josue.diaz" value="${esc(ME.usuario || "")}"><button class="btn btn-gold" onclick="guardarCampo('usuario')">Guardar</button></div><div id="mu" class="small mt-2"></div></div>
+    <div class="card-d"><h3 class="h5">Correo electrónico</h3><p class="text-mut small">Es tu correo de contacto. No cambia la forma de ingresar.</p>
+     <div class="input-group"><input id="pc" type="email" class="form-control" placeholder="correo@ejemplo.com" value="${esc(ME.correo || "")}"><button class="btn btn-gold" onclick="guardarCampo('correo')">Guardar</button></div><div id="mc" class="small mt-2"></div></div>
+    <div class="card-d"><h3 class="h5">Contraseña</h3>
+     <div class="row g-2"><div class="col-md-4"><input id="p0" type="password" class="form-control" placeholder="Contraseña actual"></div>
+      <div class="col-md-4"><input id="p1" type="password" class="form-control" placeholder="Nueva (mín. 6)"></div>
+      <div class="col-md-4"><input id="p2" type="password" class="form-control" placeholder="Repite la nueva"></div></div>
+     <button class="btn btn-gold mt-3" onclick="cambiarPw()">Cambiar contraseña</button><div id="mp" class="small mt-2"></div></div>
+   </div></div>`;
+}
+async function guardarPerfil(c) {
+  const v = { usuario: ME.usuario, foto: ME.foto, correo: ME.correo, ...c };
+  const { error } = await SB.rpc("actualizar_mi_perfil", { p_usuario: v.usuario || "", p_foto: v.foto || "", p_correo: v.correo || "" });
+  if (error) return error.message;
+  Object.assign(ME, { usuario: (v.usuario || "").trim().toLowerCase() || null, foto: v.foto || null, correo: (v.correo || "").trim() || null });
+  return null;
+}
+async function guardarCampo(k) {
+  const i = { usuario: "pu", correo: "pc" }[k], m = { usuario: "mu", correo: "mc" }[k];
+  const e = await guardarPerfil({ [k]: $(i).value.trim() });
+  if (e) return msg(m, e, false);
+  $(i).value = ME[k] || ""; msg(m, "Guardado.", true);
+}
+async function redim(f, n) {
+  const b = await createImageBitmap(f, { imageOrientation: "from-image" });
+  const s = Math.min(b.width, b.height), c = document.createElement("canvas"); c.width = c.height = n;
+  c.getContext("2d").drawImage(b, (b.width - s) / 2, (b.height - s) / 2, s, s, 0, 0, n, n);
+  return new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+}
+async function subirFoto(inp) {
+  const f = inp.files[0]; if (!f) return;
+  if (!f.type.startsWith("image/") || f.size > 10e6) return msg("mf", "Elige una imagen de menos de 10 MB.", false);
+  msg("mf", "Subiendo…", true);
+  try {
+    const ruta = `${ME.id}/avatar.jpg`;
+    const { error } = await SB.storage.from("fotos").upload(ruta, await redim(f, 256), { upsert: true, contentType: "image/jpeg" });
+    if (error) return msg("mf", "Error: " + error.message, false);
+    const e = await guardarPerfil({ foto: SB.storage.from("fotos").getPublicUrl(ruta).data.publicUrl + "?v=" + Date.now() });
+    if (e) return msg("mf", e, false);
+    perfil(); pintarAvatar(); msg("mf", "Foto actualizada.", true);
+  } catch (x) { msg("mf", "No se pudo procesar la imagen.", false); }
+}
+async function cambiarPw() {
+  const a = $("p0").value, b = $("p1").value, c = $("p2").value;
+  if (b.length < 6) return msg("mp", "La nueva contraseña debe tener al menos 6 caracteres.", false);
+  if (b !== c) return msg("mp", "Las contraseñas nuevas no coinciden.", false);
+  const { error: e1 } = await SB.auth.signInWithPassword({ email: ME.codigo + "@" + DOMINIO, password: a });
+  if (e1) return msg("mp", "La contraseña actual es incorrecta.", false);
+  const { error } = await SB.auth.updateUser({ password: b });
+  if (error) return msg("mp", error.message, false);
+  ["p0", "p1", "p2"].forEach(i => $(i).value = ""); msg("mp", "Contraseña cambiada correctamente.", true);
 }
